@@ -3,6 +3,38 @@
 Portable Python tools for Zebra box, bag and device labels, plus the existing
 component-photo inbox tools. Repository: https://github.com/devmjh/lab-labeling
 
+## Lab Labels desktop editor
+
+Use Python 3.11+ with the dependencies below. On Windows run these commands in the checkout once.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python deluxe_label.py
+```
+
+After setup double-click **Lab Labels.cmd**. On Linux or macOS use `.venv/bin/python deluxe_label.py` from a desktop session. Linux desktops need Qt's xcb or Wayland runtime libraries. The existing inventory web app and USB and box CLIs remain available.
+
+- **Best Fit** maximizes each typed line. Use **One word per line** for short signs. **Uniform** shares a size. **Large header** reserves a percentage for the bold heading and sizes the remaining lines together. **Wrap** breaks at spaces. **Custom** uses a point size. An overflow disables printing.
+- **Stock** starts with calibrated 456 × 253 dots at 203 dpi, 8-dot margins and +40 dots label top. Select the installed resolution before applying a custom physical size (resets label top to zero). Check sensing, speed and darkness against the actual printer. Explicit changes can affect subsequent jobs. Save and load stock profiles separately or include them in JSON templates.
+- **Graphics** accepts a PNG, SVG or the word `cake`. Browse to a TTF/OTF file for typography. Missing files fall back to Bitstream Vera supplied by ReportLab. Templates reference local files by path. Use trusted input files. QR, Data Matrix and Code 128 use integer modules. Native ZPL Code 128 uses subset B at 0° with a simulated preview. Use raster codes for exact image matching. Verify scanners on actual stock.
+- Import UTF-8 CSV or the active sheet of an XLSX with unique headers. Type `{Column Name}` in text or code data. Use text cells for leading zeros. `{DATE}` and `{TIME}` freeze at preview generation and `{SEQ:001}` advances per row. Copies repeat the same row. Review the row selector and count before Ctrl+Enter.
+- Export writes PNG per row and one ZPL file. Use a fresh basename to avoid replacing prior exports. The in-memory queue pre-renders the batch and opens one RAW connection after confirmation. Status failures block sending. Network errors retry up to twice starting with the first unsent row. Partial formats stop for manual inspection. A successful send cannot confirm paper output.
+
+### Scripted labels
+
+Run from the checkout with the virtual environment active. With arguments the CLI exports by default. Inspect previews before explicitly adding `--print`. Use `--gui --dry-run` to lock the editor to offline export.
+
+```sh
+python deluxe_label.py --lines "Happy Birthday" "Alex" --mode best --output outputs/gift
+python deluxe_label.py --size 2x1 --mode header --lines "TOOLS" "Bench 2" --border rounded --icon cake
+python deluxe_label.py --batch rows.csv --lines "{Item}" "{SEQ:001}" --code qr --data "{Item}" --save-template local/bin.json
+python deluxe_label.py --template local/bin.json --batch rows.csv --ip 192.168.4.113 --timeout 3
+```
+
+Use `--help` for flags. Code values are `none`, `qr`, `matrix`, `128` and `native128`. Sensors are `gap`, `mark` and `continuous`. Rotation is clockwise in multiples of 90°. For Python integration import `Design, Media, prepare, export` from `deluxe_label`. Call `prepare(Media(), Design(text="Tools"), [{}])` to get (proof, ZPL bytes) pairs without network access.
+
+
 ## Linux setup on labnet007
 
 On Debian/Ubuntu install the following packages (use equivalents on other distributions):
