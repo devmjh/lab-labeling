@@ -32,7 +32,7 @@ class Labels(unittest.TestCase):
                 self.assertEqual(proof.image.mode, "1")
                 x, y, r, b = ImageOps.invert(proof.image.convert("L")).getbbox()
                 self.assertTrue(x >= 8 and y >= 8 and r <= 448 and b <= 245)
-                self.assertIn(b"^LT40", job)
+                self.assertIn(b"^LT64^MN", job)
                 self.assertIn(b"^PQ2", job)
 
     def test_size(self):

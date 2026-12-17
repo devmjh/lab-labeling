@@ -15,7 +15,7 @@ class Media:
     height: int = 253
     dpi: int = 203
     margin: int = 8
-    top: int = 40
+    top: int = 64
     sensing: str = "gap"
     darkness: int | None = None
     speed: int | None = None
