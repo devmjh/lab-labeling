@@ -2,7 +2,7 @@
 
 from dataclasses import asdict
 from pathlib import Path
-from PySide6.QtCore import Qt, QTimer, QThread, Signal
+from PySide6.QtCore import Qt, QTimer, QThread, Signal, QSettings, QSignalBlocker
 from PySide6.QtGui import QImage, QPixmap, QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -39,8 +39,11 @@ class Sender(QThread):
 
 
 class Window(QWidget):
-    def __init__(self, m, d, args, rows):
+    def __init__(self, m, d, args, rows, calibration_path=None):
         super().__init__()
+        if calibration_path is None:
+            calibration_path = Path(__file__).resolve().parents[1] / "local" / "studio.ini"
+        self.calibration = QSettings(str(calibration_path), QSettings.IniFormat)
         self.setWindowTitle("Lab Labels  /  Studio")
         self.resize(1050, 730)
         self.rows = rows
@@ -268,7 +271,8 @@ class Window(QWidget):
         self.dry = args.dry_run
         for key in ("Ctrl+Return", "Ctrl+Enter"):
             QShortcut(QKeySequence(key), self, activated=self.print_job)
-        self.populate(m, d)
+        self.populate(m, d, use_calibration=getattr(args, "top", None) is None)
+        self.fields["top"].valueChanged.connect(self.remember_lab_top)
         self.set_rows(rows)
         self.preview()
 
@@ -296,9 +300,19 @@ class Window(QWidget):
         )
         self.changed()
 
-    def populate(self, m, d=None):
+    def remember_lab_top(self, value):
+        media, _ = self.settings()
+        if media.is_lab_stock:
+            self.calibration.setValue("lab_stock/top", value)
+            self.calibration.sync()
+            if self.calibration.status() != QSettings.NoError:
+                QMessageBox.warning(self, "Calibration", "Could not save the stock calibration.")
+
+    def populate(self, m, d=None, use_calibration=True):
         self.size.clear()
         values = asdict(m)
+        if use_calibration and m.is_lab_stock and m.top == Media().top:
+            values["top"] = self.calibration.value("lab_stock/top", m.top, type=int)
         if d:
             values.update(asdict(d))
             self.text.setPlainText(values.pop("text"))
@@ -309,6 +323,9 @@ class Window(QWidget):
                 if index < 0:
                     raise ValueError(f"Unknown {k}")
                 field.setCurrentIndex(index)
+            elif k == "top":
+                with QSignalBlocker(field):
+                    field.setValue(v)
             elif isinstance(field, QSpinBox):
                 field.setValue(field.minimum() if v is None else v)
             elif isinstance(field, QCheckBox):
@@ -341,8 +358,10 @@ class Window(QWidget):
                 self.size.text().strip().lower(), self.fields["dpi"].currentData()
             )
             m.check()
-            for k in ("width", "height", "top"):
+            for k in ("width", "height"):
                 self.fields[k].setValue(getattr(m, k))
+            with QSignalBlocker(self.fields["top"]):
+                self.fields["top"].setValue(m.top)
             self.size.clear()
         except Exception as exc:
             QMessageBox.warning(self, "Check size", str(exc))

@@ -1,4 +1,5 @@
 import argparse
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,8 +33,22 @@ class Labels(unittest.TestCase):
                 self.assertEqual(proof.image.mode, "1")
                 x, y, r, b = ImageOps.invert(proof.image.convert("L")).getbbox()
                 self.assertTrue(x >= 8 and y >= 8 and r <= 448 and b <= 245)
-                self.assertIn(b"^LT64^MN", job)
+                self.assertIn(b"^LT68^MN", job)
                 self.assertIn(b"^PQ2", job)
+
+    def test_saved_calibration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stock.json"
+            for top in (40, 64, 75):
+                path.write_text(json.dumps({"media": {"top": top}}))
+                self.assertEqual(load(path)[0].top, 68 if top in (40, 64) else top)
+            path.write_text(json.dumps({"media": {"width": 400, "top": 40}}))
+            self.assertEqual(load(path)[0].top, 40)
+            save(path, Media(), Design())
+            self.assertNotIn("top", json.loads(path.read_text())["media"])
+            self.assertEqual(load(path)[0], Media())
+            save(path, Media(top=40), Design())
+            self.assertEqual(load(path)[0].top, 40)
 
     def test_size(self):
         self.assertEqual(Media.measured("2x1", 300), Media(600, 300, 300, top=0))
@@ -122,18 +137,29 @@ class Labels(unittest.TestCase):
         from labels.editor import QApplication, Window
 
         app = QApplication.instance() or QApplication([])
-        win = Window(
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        args = (
             Media(),
             Design(text="Hello"),
             argparse.Namespace(ip="localhost", copies=1, timeout=3, dry_run=True),
             [{}],
+            Path(tmp.name) / "local" / "studio.ini",
         )
+        win = Window(*args)
         self.assertTrue(win.output.isEnabled())
         self.assertFalse(win.send.isEnabled())
         win.text.setPlainText("W" * 200)
         win.preview()
         self.assertFalse(win.output.isEnabled())
+        win.fields["top"].setValue(79)
+        win.populate(Media(width=400, top=10))
+        win.fields["top"].setValue(12)
         win.close()
+        reopened = Window(*args)
+        self.assertEqual(reopened.fields["top"].value(), 79)
+        self.assertIn(b"^LT79^MN", reopened.batch[0][1])
+        reopened.close()
 
 
 @patch("labels.zebra.time.sleep")

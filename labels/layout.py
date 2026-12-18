@@ -15,10 +15,14 @@ class Media:
     height: int = 253
     dpi: int = 203
     margin: int = 8
-    top: int = 64
+    top: int = 68
     sensing: str = "gap"
     darkness: int | None = None
     speed: int | None = None
+
+    @property
+    def is_lab_stock(self):
+        return (self.width, self.height, self.dpi, self.sensing) == (456, 253, 203, "gap")
 
     @classmethod
     def measured(cls, size, dpi=203, **kwargs):

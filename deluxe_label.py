@@ -12,9 +12,12 @@ from labels.zebra import compile_zpl, dispatch
 
 
 def save(path, m, d):
+    media = asdict(m)
+    if m.is_lab_stock and m.top == Media().top:
+        del media["top"]  # Follow the installed stock calibration when reopened.
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(
-        json.dumps(dict(media=asdict(m), design=asdict(d)), indent=2), encoding="utf8"
+        json.dumps(dict(version=2, media=media, design=asdict(d)), indent=2), encoding="utf8"
     )
 
 
@@ -22,6 +25,8 @@ def load(path):
     obj = json.loads(Path(path).read_text(encoding="utf8"))
     m = Media(**obj["media"])
     m.check()
+    if "version" not in obj and m.is_lab_stock and m.top in (40, 64):
+        m = replace(m, top=Media().top)
     return m, Design(**obj.get("design", {}))
 
 
